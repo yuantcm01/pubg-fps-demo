@@ -287,20 +287,26 @@ function interact() {
 }
 
 /* ---------------- 指针锁定 ---------------- */
+let fallbackLook = false;   // 指针锁定被拒时的降级方案
+
 function requestLock() {
   if (document.pointerLockElement === canvas) return;
   canvas.requestPointerLock?.();
 }
 
+function enterGame() {
+  state = 'playing';
+  hideOverlay();
+  hud.show(true);
+  audio.init();
+  audio.resume();
+  if (!started) startMatch();
+}
+
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   if (locked) {
-    state = 'playing';
-    hideOverlay();
-    hud.show(true);
-    audio.init();
-    audio.resume();
-    if (!started) startMatch();
+    if (!fallbackLook) enterGame();
   } else if (state === 'playing') {
     state = 'paused';
     showPause();
@@ -308,32 +314,40 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 document.addEventListener('pointerlockerror', () => {
-  $('loadText').textContent = '浏览器拒绝锁定鼠标，请使用 Chrome / Edge 并允许指针锁定';
+  // 某些环境（iframe / 窗口未聚焦 / 权限策略）无法锁定鼠标：
+  // 仍然进入游戏，用「鼠标移动 + 方向键」控制视角
+  fallbackLook = true;
+  $('loadText').textContent = '鼠标锁定不可用，已启用备用视角控制';
+  enterGame();
+  hud.broadcast('指针锁定被拒绝 · 移动鼠标或方向键可转视角', 4200);
 });
 
 $('startBtn').addEventListener('click', e => {
   e.stopPropagation();
   audio.init();
   audio.resume();
+  if (fallbackLook) { enterGame(); return; }
   requestLock();
 });
 $('resumeBtn').addEventListener('click', e => {
   e.stopPropagation();
   audio.resume();
+  if (fallbackLook) { enterGame(); return; }
   requestLock();
 });
 $('restartBtn').addEventListener('click', e => { e.stopPropagation(); restart(); });
-$('resumeBtn').addEventListener('click', () => { if (state === 'paused') hideOverlay(); });
 
 canvas.addEventListener('click', () => {
+  if (fallbackLook) return;
   if (state === 'playing' || state === 'paused' || state === 'menu') requestLock();
 });
 
 document.addEventListener('mousemove', e => {
-  if (document.pointerLockElement !== canvas || state !== 'playing') return;
+  if (state !== 'playing') return;
+  if (document.pointerLockElement !== canvas && !fallbackLook) return;
   const sens = 0.00215 * (1 - weapon.ads * 0.5);
-  player.yaw -= e.movementX * sens;
-  player.pitch -= e.movementY * sens;
+  player.yaw -= (e.movementX || 0) * sens;
+  player.pitch -= (e.movementY || 0) * sens;
   player.pitch = clamp(player.pitch, -1.45, 1.45);
 });
 
@@ -356,6 +370,10 @@ document.addEventListener('keydown', e => {
     if (e.code === 'KeyR') weapon.tryReload();
     if (e.code === 'KeyF') interact();
     if (e.code === 'KeyM') { hud.bigOpen = !hud.bigOpen; hud.toggleBigMap(hud.bigOpen); }
+  }
+  if (e.code === 'Escape' && fallbackLook && state === 'playing') {
+    state = 'paused';
+    showPause();
   }
   if (e.code === 'Escape' && hud && hud.bigOpen) {
     hud.bigOpen = false;
@@ -420,7 +438,7 @@ function restart() {
   startBody.classList.add('hidden');
   startMatch();
   audio.resume();
-  requestLock();
+  if (!fallbackLook) requestLock();
 }
 
 /* ---------------- 主循环 ---------------- */
