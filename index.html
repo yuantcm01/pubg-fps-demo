@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>BATTLEGROUNDS · FPS DEMO</title>
+<meta name="description" content="基于 three.js 的第一人称战术竞技 Demo：跳伞、搜刮、缩圈、吃鸡。" />
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <!-- ============ 游戏内 HUD ============ -->
+    <div id="hud" class="hidden">
+      <!-- 准星 -->
+      <div id="crosshair">
+        <span class="ch ch-t"></span><span class="ch ch-b"></span>
+        <span class="ch ch-l"></span><span class="ch ch-r"></span>
+        <span class="ch-dot"></span>
+      </div>
+      <div id="hitmarker"></div>
+      <div id="scopeVignette"></div>
+
+      <!-- 受击方向 / 血迹 -->
+      <div id="damageFlash"></div>
+      <div id="lowHealth"></div>
+
+      <!-- 左上：存活 / 击杀 -->
+      <div id="topLeft" class="panel">
+        <div class="stat-row"><span class="ico">☠</span><span id="killCount">0</span><span class="stat-label">淘汰</span></div>
+        <div class="stat-row"><span class="ico">👥</span><span id="aliveCount">13</span><span class="stat-label">存活</span></div>
+      </div>
+
+      <!-- 右上：小地图 -->
+      <div id="mapBox">
+        <canvas id="minimap" width="220" height="220"></canvas>
+        <div id="zoneInfo">
+          <span id="zonePhase">安全区</span>
+          <span id="zoneTimer">00:45</span>
+        </div>
+      </div>
+
+      <!-- 击杀播报 -->
+      <div id="killFeed"></div>
+
+      <!-- 提示 -->
+      <div id="prompt" class="hidden"></div>
+
+      <!-- 底部左：生命值 -->
+      <div id="healthBox">
+        <div class="hp-bar"><div id="hpFill"></div><div class="hp-seg"></div><div class="hp-seg"></div><div class="hp-seg"></div></div>
+        <div id="hpText">100</div>
+        <div id="boostRow">
+          <span class="med" id="medCount">× 0</span>
+        </div>
+      </div>
+
+      <!-- 底部右：弹药 -->
+      <div id="ammoBox">
+        <div id="weaponName">AKM</div>
+        <div id="ammoText"><span id="magAmmo">30</span><span class="ammo-sep">/</span><span id="reserveAmmo">90</span></div>
+        <div id="fireMode">自动</div>
+      </div>
+
+      <!-- 中央广播 -->
+      <div id="broadcast"></div>
+
+      <!-- 受伤数值 -->
+      <div id="damageVignette"></div>
+    </div>
+
+    <!-- ============ 开局 / 暂停 / 结算 ============ -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-inner">
+        <div class="logo">
+          <div class="logo-line"></div>
+          <h1>BATTLEGROUNDS<span class="tm">™</span></h1>
+          <div class="logo-sub">FIRST PERSON · BATTLE ROYALE DEMO</div>
+          <div class="logo-line"></div>
+        </div>
+
+        <div class="start-body" id="startBody">
+          <p class="tagline">最后一人存活 · 缩圈逼近 · 空投已就位</p>
+          <button id="startBtn" class="btn-primary">点击进入战场</button>
+          <p class="hint">点击任意位置锁定鼠标视角 · ESC 释放鼠标</p>
+
+          <div class="controls-grid">
+            <div class="ctrl"><b>W A S D</b><span>移动</span></div>
+            <div class="ctrl"><b>鼠标</b><span>视角</span></div>
+            <div class="ctrl"><b>左键</b><span>射击</span></div>
+            <div class="ctrl"><b>右键</b><span>机瞄</span></div>
+            <div class="ctrl"><b>Shift</b><span>疾跑</span></div>
+            <div class="ctrl"><b>Ctrl</b><span>下蹲</span></div>
+            <div class="ctrl"><b>空格</b><span>跳跃</span></div>
+            <div class="ctrl"><b>R</b><span>换弹</span></div>
+            <div class="ctrl"><b>F</b><span>拾取/治疗</span></div>
+            <div class="ctrl"><b>M</b><span>地图</span></div>
+            <div class="ctrl"><b>←→↑↓</b><span>备用视角</span></div>
+            <div class="ctrl"><b>ESC</b><span>暂停</span></div>
+          </div>
+
+          <div class="loadbar-wrap"><div id="loadBar"></div></div>
+          <div class="loadtext" id="loadText">正在载入海岛地形…</div>
+        </div>
+
+        <div class="pause-body hidden" id="pauseBody">
+          <h2 id="pauseTitle">已暂停</h2>
+          <p id="pauseSub" class="tagline">战斗仍在继续</p>
+          <button id="resumeBtn" class="btn-primary">继续战斗</button>
+          <button id="restartBtn" class="btn-ghost">重新开始</button>
+        </div>
+      </div>
+      <div class="overlay-footer">
+        <span>three.js · WebGL · 纯前端 Demo</span>
+        <span id="fpsCounter">-- FPS</span>
+      </div>
+    </div>
+
+    <!-- 全屏地图 -->
+    <div id="bigMapWrap" class="hidden">
+      <canvas id="bigMap" width="800" height="800"></canvas>
+      <div class="bigmap-hint">M / ESC 关闭地图</div>
+    </div>
+
+    <div id="loadingFail" class="hidden">
+      <p>渲染器初始化失败，请使用 Chrome / Edge 等支持 WebGL 的浏览器。</p>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

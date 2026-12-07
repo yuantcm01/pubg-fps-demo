@@ -1,0 +1,7 @@
+{
+  "name": "pubg-fps-demo",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "PUBG-style first person shooter demo built with three.js"
+}
